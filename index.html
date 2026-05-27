@@ -1,0 +1,1258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Hugh's AI Game Lab</title>
+<style>
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+:root {
+  --bg: #0a0a1a;
+  --green: #00ff88;
+  --cyan: #00d4ff;
+  --purple: #b388ff;
+  --text: #e0e0e0;
+  --heading: #ffffff;
+  --card-bg: rgba(255,255,255,0.05);
+  --card-border: rgba(255,255,255,0.08);
+}
+
+html {
+  scroll-snap-type: y proximity;
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: clamp(20px, 2.5vw, 22px);
+  line-height: 1.65;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* --- Starfield --- */
+.starfield {
+  position: fixed;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.star {
+  position: absolute;
+  width: 2px;
+  height: 2px;
+  background: #fff;
+  border-radius: 50%;
+  opacity: 0;
+  animation: drift linear infinite;
+}
+
+@keyframes drift {
+  0% { transform: translateY(0); opacity: 0; }
+  5% { opacity: var(--star-opacity, 0.4); }
+  95% { opacity: var(--star-opacity, 0.4); }
+  100% { transform: translateY(-110vh); opacity: 0; }
+}
+
+/* --- Sections --- */
+section {
+  position: relative;
+  z-index: 1;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 60px 24px;
+  scroll-snap-align: start;
+}
+
+section.auto-height {
+  min-height: auto;
+  scroll-snap-align: none;
+}
+
+/* --- Reveal Animations --- */
+.reveal {
+  opacity: 0;
+  transform: translateY(30px);
+  transition: opacity 0.6s ease-out, transform 0.6s ease-out;
+}
+
+.reveal.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.reveal-delay-1 { transition-delay: 0.15s; }
+.reveal-delay-2 { transition-delay: 0.3s; }
+.reveal-delay-3 { transition-delay: 0.45s; }
+.reveal-delay-4 { transition-delay: 0.6s; }
+.reveal-delay-5 { transition-delay: 0.75s; }
+.reveal-delay-6 { transition-delay: 0.9s; }
+.reveal-delay-7 { transition-delay: 1.05s; }
+
+/* --- Typography --- */
+h1, h2, h3 {
+  color: var(--heading);
+  font-weight: 700;
+}
+
+.hero-line {
+  font-size: clamp(42px, 8vw, 72px);
+  font-weight: 700;
+  text-align: center;
+}
+
+.hero-sub {
+  font-size: clamp(24px, 5vw, 40px);
+  color: var(--text);
+  text-align: center;
+  margin-top: 16px;
+}
+
+.section-header {
+  font-size: clamp(28px, 5vw, 44px);
+  margin-bottom: 32px;
+  text-align: center;
+}
+
+.green { color: var(--green); }
+.cyan { color: var(--cyan); }
+.purple { color: var(--purple); }
+
+.glow-green {
+  color: var(--green);
+  text-shadow: 0 0 20px rgba(0,255,136,0.4), 0 0 40px rgba(0,255,136,0.15);
+}
+
+.glow-cyan {
+  color: var(--cyan);
+  text-shadow: 0 0 20px rgba(0,212,255,0.4), 0 0 40px rgba(0,212,255,0.15);
+}
+
+.text-center { text-align: center; }
+.max-w { max-width: 640px; width: 100%; }
+
+.spaced-line {
+  display: block;
+  margin-bottom: 20px;
+  text-align: center;
+}
+
+.spaced-line-big {
+  display: block;
+  margin-bottom: 32px;
+  text-align: center;
+}
+
+.big-text {
+  font-size: clamp(26px, 4.5vw, 38px);
+  font-weight: 700;
+}
+
+.bigger-text {
+  font-size: clamp(32px, 6vw, 52px);
+  font-weight: 700;
+}
+
+/* --- Scroll Indicator --- */
+.scroll-indicator {
+  position: absolute;
+  bottom: 40px;
+  left: 50%;
+  transform: translateX(-50%);
+  animation: bounce 2s ease-in-out infinite;
+  opacity: 0.5;
+}
+
+.scroll-indicator svg {
+  width: 32px;
+  height: 32px;
+  stroke: var(--green);
+  stroke-width: 2;
+  fill: none;
+}
+
+@keyframes bounce {
+  0%, 100% { transform: translateX(-50%) translateY(0); }
+  50% { transform: translateX(-50%) translateY(12px); }
+}
+
+/* --- Chat Interface --- */
+.chat-container {
+  max-width: 540px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.chat-msg {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.chat-msg.user { justify-content: flex-end; }
+.chat-msg.ai { justify-content: flex-start; }
+
+.chat-bubble {
+  max-width: 85%;
+  padding: 14px 18px;
+  border-radius: 18px;
+  font-size: clamp(16px, 2.2vw, 18px);
+  line-height: 1.5;
+  position: relative;
+}
+
+.chat-msg.user .chat-bubble {
+  background: rgba(0,255,136,0.08);
+  border: 1px solid rgba(0,255,136,0.25);
+  border-bottom-right-radius: 6px;
+  color: var(--text);
+}
+
+.chat-msg.ai .chat-bubble {
+  background: rgba(0,212,255,0.08);
+  border: 1px solid rgba(0,212,255,0.25);
+  border-bottom-left-radius: 6px;
+  color: var(--text);
+}
+
+.chat-label {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin-bottom: 4px;
+}
+
+.chat-msg.user .chat-label { color: var(--green); text-align: right; }
+.chat-msg.ai .chat-label { color: var(--cyan); }
+
+/* --- Typing Indicator --- */
+.typing-indicator {
+  display: inline-flex;
+  gap: 5px;
+  padding: 14px 20px;
+  background: rgba(0,212,255,0.08);
+  border: 1px solid rgba(0,212,255,0.25);
+  border-radius: 18px;
+  border-bottom-left-radius: 6px;
+}
+
+.typing-indicator .dot {
+  width: 8px;
+  height: 8px;
+  background: var(--cyan);
+  border-radius: 50%;
+  animation: typingBounce 1.2s ease-in-out infinite;
+  opacity: 0.5;
+}
+
+.typing-indicator .dot:nth-child(2) { animation-delay: 0.15s; }
+.typing-indicator .dot:nth-child(3) { animation-delay: 0.3s; }
+
+@keyframes typingBounce {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.5; }
+  30% { transform: translateY(-6px); opacity: 1; }
+}
+
+/* --- Chat Compact --- */
+.chat-compact {
+  max-width: 540px;
+  width: 100%;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 16px;
+  padding: 20px;
+  margin-bottom: 12px;
+}
+
+.chat-compact .chat-msg { margin-bottom: 10px; }
+.chat-compact .chat-msg:last-child { margin-bottom: 0; }
+
+.chat-compact .chat-bubble {
+  font-size: clamp(15px, 2vw, 17px);
+  padding: 10px 14px;
+}
+
+/* --- Game Container --- */
+.game-wrapper {
+  position: relative;
+  max-width: 400px;
+  width: 100%;
+  margin: 32px auto 0;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 0 30px rgba(0,255,136,0.2), 0 0 60px rgba(0,255,136,0.08);
+  border: 2px solid rgba(0,255,136,0.3);
+}
+
+.game-wrapper canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: #050510;
+}
+
+.game-overlay {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  background: rgba(5,5,16,0.85);
+  cursor: pointer;
+  z-index: 2;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.game-overlay.hidden {
+  display: none;
+}
+
+.game-overlay-text {
+  font-size: clamp(22px, 4vw, 30px);
+  font-weight: 700;
+  color: var(--green);
+  text-shadow: 0 0 20px rgba(0,255,136,0.5);
+  animation: pulse 2s ease-in-out infinite;
+}
+
+.game-overlay-sub {
+  font-size: 14px;
+  color: var(--text);
+  opacity: 0.6;
+  margin-top: 8px;
+}
+
+@keyframes pulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.05); opacity: 0.85; }
+}
+
+/* --- Cards --- */
+.card-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 540px;
+  width: 100%;
+}
+
+.card {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 16px;
+  padding: 28px 24px;
+}
+
+.card-title {
+  font-size: clamp(20px, 3vw, 24px);
+  font-weight: 700;
+  color: var(--heading);
+  margin-bottom: 16px;
+}
+
+.card .example {
+  font-size: clamp(15px, 2vw, 17px);
+  margin-bottom: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-family: inherit;
+}
+
+.card .example.bad {
+  background: rgba(255,80,80,0.08);
+  border-left: 3px solid rgba(255,80,80,0.4);
+  color: rgba(255,255,255,0.6);
+}
+
+.card .example.good {
+  background: rgba(0,255,136,0.06);
+  border-left: 3px solid rgba(0,255,136,0.4);
+  color: var(--text);
+}
+
+.card .example.chat-example {
+  background: rgba(0,212,255,0.06);
+  border-left: 3px solid rgba(0,212,255,0.4);
+  color: var(--text);
+}
+
+.card .tip {
+  font-size: clamp(15px, 2vw, 17px);
+  margin-top: 12px;
+  color: rgba(255,255,255,0.55);
+  font-style: italic;
+}
+
+/* --- Mind Blown Effect --- */
+.mind-blown-ring {
+  position: absolute;
+  border-radius: 50%;
+  border: 2px solid var(--green);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* --- Section Gaps --- */
+.gap { height: 40px; }
+.gap-lg { height: 64px; }
+
+/* --- Mission Section --- */
+.mission-gap {
+  height: 48px;
+}
+
+.final-line {
+  font-size: clamp(36px, 7vw, 56px);
+  font-weight: 700;
+  text-align: center;
+  color: var(--green);
+  text-shadow: 0 0 30px rgba(0,255,136,0.4), 0 0 60px rgba(0,255,136,0.15);
+}
+
+/* --- Responsive --- */
+@media (max-width: 480px) {
+  section {
+    padding: 48px 20px;
+  }
+
+  .chat-bubble {
+    max-width: 92%;
+  }
+
+  .card {
+    padding: 22px 18px;
+  }
+}
+
+/* Game Over overlay inside canvas handled in JS */
+</style>
+</head>
+<body>
+
+<!-- Starfield background -->
+<div class="starfield" id="starfield"></div>
+
+<!-- Section 1: The Hook -->
+<section id="s-hook">
+  <div class="reveal">
+    <div class="hero-line">Hey Hugh.</div>
+  </div>
+  <div class="reveal reveal-delay-2">
+    <div class="hero-sub">Want to see something cool?</div>
+  </div>
+  <div class="scroll-indicator">
+    <svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>
+  </div>
+</section>
+
+<!-- Section 2: The Setup -->
+<section id="s-setup">
+  <div class="max-w">
+    <div class="reveal">
+      <span class="spaced-line big-text">What if you could make a video game...</span>
+    </div>
+    <div class="reveal reveal-delay-1">
+      <span class="spaced-line big-text glow-green">...just by describing it?</span>
+    </div>
+    <div class="reveal reveal-delay-2">
+      <span class="spaced-line" style="margin-top: 12px;">No coding classes. No textbooks. Just a conversation.</span>
+    </div>
+  </div>
+</section>
+
+<!-- Section 3: Watch This -->
+<section id="s-watch" style="min-height: auto; padding-top: 80px; padding-bottom: 40px;">
+  <div class="max-w">
+    <div class="reveal">
+      <h2 class="section-header glow-green">Watch this.</h2>
+    </div>
+
+    <div class="chat-container" id="demo-chat">
+      <div class="chat-msg user reveal reveal-delay-1">
+        <div>
+          <div class="chat-label">You</div>
+          <div class="chat-bubble">Make me a space shooter game where I'm a green spaceship fighting aliens</div>
+        </div>
+      </div>
+      <div class="chat-msg ai reveal reveal-delay-3" id="ai-msg-1-wrapper">
+        <div>
+          <div class="chat-label">AI</div>
+          <div id="ai-msg-1-typing" class="typing-indicator">
+            <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+          </div>
+          <div id="ai-msg-1" class="chat-bubble" style="display: none;">Here's your game! Use arrow keys to move and space to shoot. On mobile, drag to move your ship. Ready?</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Game Section -->
+<section id="s-game" class="auto-height" style="min-height: auto; padding-top: 20px; padding-bottom: 80px;">
+  <div class="reveal reveal-delay-1">
+    <div class="game-wrapper" id="game-wrapper">
+      <canvas id="gameCanvas" width="400" height="600"></canvas>
+      <div class="game-overlay" id="game-overlay">
+        <div class="game-overlay-text">TAP TO PLAY</div>
+        <div class="game-overlay-sub">Arrow keys or touch to move</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Section 4: Wait, What? -->
+<section id="s-whoa">
+  <div class="max-w text-center" id="whoa-content">
+    <div class="reveal">
+      <span class="spaced-line big-text">That game you just played?</span>
+    </div>
+    <div class="reveal reveal-delay-1">
+      <span class="spaced-line big-text glow-cyan">Built from a single sentence.</span>
+    </div>
+    <div class="reveal reveal-delay-2">
+      <span class="spaced-line">An AI read what you asked for and wrote all the code.</span>
+    </div>
+    <div class="reveal reveal-delay-3">
+      <span class="spaced-line big-text glow-green" id="ten-seconds-line">In about 10 seconds.</span>
+    </div>
+  </div>
+  <!-- Mind blown rings -->
+  <div id="mind-blown-container" style="position: absolute; top: 50%; left: 50%; pointer-events: none;"></div>
+</section>
+
+<!-- Section 5: But It Gets Better -->
+<section id="s-better" style="min-height: auto; padding-top: 80px; padding-bottom: 80px;">
+  <div class="max-w text-center">
+    <div class="reveal">
+      <h2 class="section-header">But here's the real magic.</h2>
+    </div>
+    <div class="reveal reveal-delay-1">
+      <span class="spaced-line">It's not just about making the game.</span>
+    </div>
+    <div class="reveal reveal-delay-2">
+      <span class="spaced-line big-text glow-purple" style="margin-bottom: 40px;">It's about CHANGING it.</span>
+    </div>
+
+    <!-- Example chats -->
+    <div class="chat-compact reveal reveal-delay-3">
+      <div class="chat-msg user">
+        <div>
+          <div class="chat-label">You</div>
+          <div class="chat-bubble">Make the enemies faster and add explosions when they die</div>
+        </div>
+      </div>
+      <div class="chat-msg ai" style="margin-top: 10px;">
+        <div>
+          <div class="chat-label">AI</div>
+          <div class="chat-bubble">Done! Enemies now speed up over time, and they burst into particles when destroyed.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="chat-compact reveal reveal-delay-4">
+      <div class="chat-msg user">
+        <div>
+          <div class="chat-label">You</div>
+          <div class="chat-bubble">Add a shield power-up that drops from enemies</div>
+        </div>
+      </div>
+      <div class="chat-msg ai" style="margin-top: 10px;">
+        <div>
+          <div class="chat-label">AI</div>
+          <div class="chat-bubble">Added! Blue shields drop randomly. Grab one to block the next hit.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="chat-compact reveal reveal-delay-5">
+      <div class="chat-msg user">
+        <div>
+          <div class="chat-label">You</div>
+          <div class="chat-bubble">I want a boss fight every 1000 points</div>
+        </div>
+      </div>
+      <div class="chat-msg ai" style="margin-top: 10px;">
+        <div>
+          <div class="chat-label">AI</div>
+          <div class="chat-bubble">Boss fight added! Every 1000 points a big enemy appears that takes 10 hits.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="reveal reveal-delay-6" style="margin-top: 28px;">
+      <span class="spaced-line">Each time, the AI updates the code. Your game evolves.</span>
+    </div>
+  </div>
+</section>
+
+<!-- Section 6: Cheat Codes -->
+<section id="s-cheats" style="min-height: auto; padding-top: 80px; padding-bottom: 80px;">
+  <div class="max-w">
+    <div class="reveal">
+      <h2 class="section-header"><span style="font-size: 1.1em;">&#x1F3AE;</span> <span class="glow-green">Your Prompting Cheat Codes</span></h2>
+    </div>
+
+    <div class="card-grid">
+      <div class="card reveal reveal-delay-1">
+        <div class="card-title">BE SPECIFIC</div>
+        <div class="example bad">&#x274C; "Make a game"</div>
+        <div class="example good">&#x2705; "Make a racing game where I drive a red car through a city at night"</div>
+        <div class="tip">The more detail you give, the cooler the result.</div>
+      </div>
+
+      <div class="card reveal reveal-delay-2">
+        <div class="card-title">ONE THING AT A TIME</div>
+        <div class="example bad">&#x274C; "Add enemies, power-ups, a boss, music, and a menu screen all at once"</div>
+        <div class="example good">&#x2705; "Add three types of enemies" &#x2192; test it &#x2192; "Now add a speed power-up"</div>
+        <div class="tip">Build up your game piece by piece.</div>
+      </div>
+
+      <div class="card reveal reveal-delay-3">
+        <div class="card-title">BROKE SOMETHING? JUST SAY SO</div>
+        <div class="example chat-example">&#x1F4AC; "That broke the game, the enemies aren't showing up anymore"</div>
+        <div class="tip">The AI figures out what went wrong. No need to know why. Just tell it what happened.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Section 7: The Mission -->
+<section id="s-mission">
+  <div class="max-w text-center">
+    <div class="reveal">
+      <span class="spaced-line big-text">Right.</span>
+    </div>
+    <div class="reveal reveal-delay-1">
+      <span class="spaced-line-big bigger-text glow-cyan">Here's your mission.</span>
+    </div>
+
+    <div class="mission-gap"></div>
+
+    <div class="reveal reveal-delay-2">
+      <span class="spaced-line">Think about a game you want to build.</span>
+    </div>
+    <div class="reveal reveal-delay-3">
+      <span class="spaced-line big-text">Any game.</span>
+    </div>
+    <div class="reveal reveal-delay-4">
+      <span class="spaced-line">A platformer. A puzzle. A zombie survival thing. Something nobody's ever made before.</span>
+    </div>
+
+    <div class="mission-gap"></div>
+
+    <div class="reveal reveal-delay-5">
+      <span class="spaced-line">When we hang out, we're building it.</span>
+    </div>
+    <div class="reveal reveal-delay-5">
+      <span class="spaced-line big-text glow-green">Together.</span>
+    </div>
+    <div class="reveal reveal-delay-6">
+      <span class="spaced-line">With AI.</span>
+    </div>
+
+    <div class="mission-gap"></div>
+
+    <div class="reveal reveal-delay-7">
+      <span class="final-line">See you soon. &#x1F3AE;</span>
+    </div>
+  </div>
+</section>
+
+<!-- Footer spacer -->
+<div style="height: 15vh;"></div>
+
+<script>
+// ==========================================
+// STARFIELD
+// ==========================================
+(function() {
+  const field = document.getElementById('starfield');
+  const count = 60;
+  for (let i = 0; i < count; i++) {
+    const star = document.createElement('div');
+    star.className = 'star';
+    const x = Math.random() * 100;
+    const startY = Math.random() * 100;
+    const size = Math.random() * 1.5 + 1;
+    const duration = Math.random() * 40 + 30;
+    const delay = Math.random() * -60;
+    const opacity = Math.random() * 0.4 + 0.15;
+    star.style.cssText = `
+      left: ${x}%;
+      bottom: ${startY}%;
+      width: ${size}px;
+      height: ${size}px;
+      --star-opacity: ${opacity};
+      animation-duration: ${duration}s;
+      animation-delay: ${delay}s;
+    `;
+    field.appendChild(star);
+  }
+})();
+
+// ==========================================
+// SCROLL REVEAL (Intersection Observer)
+// ==========================================
+(function() {
+  const reveals = document.querySelectorAll('.reveal');
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('visible');
+      }
+    });
+  }, { threshold: 0.15 });
+
+  reveals.forEach(el => observer.observe(el));
+})();
+
+// ==========================================
+// CHAT TYPING ANIMATION
+// ==========================================
+(function() {
+  const wrapper = document.getElementById('ai-msg-1-wrapper');
+  const typing = document.getElementById('ai-msg-1-typing');
+  const msg = document.getElementById('ai-msg-1');
+  let shown = false;
+
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting && !shown) {
+        shown = true;
+        // Show typing for 1.2s, then reveal message
+        setTimeout(() => {
+          typing.style.display = 'none';
+          msg.style.display = 'block';
+        }, 1200);
+      }
+    });
+  }, { threshold: 0.3 });
+
+  observer.observe(wrapper);
+})();
+
+// ==========================================
+// MIND BLOWN EFFECT
+// ==========================================
+(function() {
+  const line = document.getElementById('ten-seconds-line');
+  const container = document.getElementById('mind-blown-container');
+  let fired = false;
+
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting && !fired) {
+        fired = true;
+        // Create expanding rings
+        for (let i = 0; i < 3; i++) {
+          setTimeout(() => {
+            const ring = document.createElement('div');
+            ring.style.cssText = `
+              position: absolute;
+              top: 50%; left: 50%;
+              width: 20px; height: 20px;
+              margin-top: -10px; margin-left: -10px;
+              border-radius: 50%;
+              border: 2px solid ${i === 0 ? 'var(--green)' : i === 1 ? 'var(--cyan)' : 'var(--purple)'};
+              opacity: 0.6;
+              pointer-events: none;
+              animation: ringExpand 1.5s ease-out forwards;
+            `;
+            container.appendChild(ring);
+          }, i * 200);
+        }
+      }
+    });
+  }, { threshold: 0.5 });
+
+  observer.observe(line);
+
+  // Add ring animation
+  const style = document.createElement('style');
+  style.textContent = `
+    @keyframes ringExpand {
+      0% { transform: scale(1); opacity: 0.6; }
+      100% { transform: scale(25); opacity: 0; }
+    }
+  `;
+  document.head.appendChild(style);
+})();
+
+// ==========================================
+// SPACE SHOOTER GAME
+// ==========================================
+(function() {
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  const overlay = document.getElementById('game-overlay');
+  const wrapper = document.getElementById('game-wrapper');
+
+  const W = 400;
+  const H = 600;
+  canvas.width = W;
+  canvas.height = H;
+
+  // Game state
+  let gameRunning = false;
+  let gameOver = false;
+  let score = 0;
+  let animFrame = null;
+  let lastTime = 0;
+  let elapsedTotal = 0;
+
+  // Player
+  const player = {
+    x: W / 2,
+    y: H - 60,
+    w: 28,
+    h: 32,
+    speed: 280,
+    dx: 0
+  };
+
+  // Arrays
+  let bullets = [];
+  let enemies = [];
+  let particles = [];
+  let stars = [];
+
+  // Timers
+  let shootTimer = 0;
+  let spawnTimer = 0;
+  const SHOOT_INTERVAL = 0.3;
+  let spawnInterval = 1.2;
+
+  // Input
+  let keys = {};
+  let touchX = null;
+  let isTouching = false;
+
+  // Initialize stars
+  function initStars() {
+    stars = [];
+    for (let i = 0; i < 50; i++) {
+      stars.push({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        speed: Math.random() * 60 + 20,
+        size: Math.random() * 1.5 + 0.5,
+        opacity: Math.random() * 0.5 + 0.2
+      });
+    }
+  }
+
+  function resetGame() {
+    player.x = W / 2;
+    player.dx = 0;
+    bullets = [];
+    enemies = [];
+    particles = [];
+    score = 0;
+    shootTimer = 0;
+    spawnTimer = 0;
+    spawnInterval = 1.2;
+    elapsedTotal = 0;
+    gameOver = false;
+    initStars();
+  }
+
+  function startGame() {
+    resetGame();
+    gameRunning = true;
+    overlay.classList.add('hidden');
+    lastTime = performance.now();
+    gameLoop(lastTime);
+  }
+
+  function endGame() {
+    gameOver = true;
+    gameRunning = false;
+    if (animFrame) cancelAnimationFrame(animFrame);
+    // Draw final frame with game over screen
+    draw();
+  }
+
+  // Spawn enemy
+  function spawnEnemy() {
+    const size = Math.random() * 14 + 16;
+    const baseSpeed = 80 + elapsedTotal * 2.5;
+    const speed = baseSpeed + Math.random() * 50;
+    enemies.push({
+      x: Math.random() * (W - size * 2) + size,
+      y: -size,
+      size: size,
+      speed: Math.min(speed, 350),
+      rotation: Math.random() * Math.PI * 2,
+      rotSpeed: (Math.random() - 0.5) * 3
+    });
+  }
+
+  // Create explosion particles
+  function explode(x, y, color) {
+    const count = 8;
+    for (let i = 0; i < count; i++) {
+      const angle = (Math.PI * 2 / count) * i + Math.random() * 0.5;
+      const speed = Math.random() * 120 + 60;
+      particles.push({
+        x: x,
+        y: y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        life: 1,
+        decay: Math.random() * 1.5 + 1.5,
+        size: Math.random() * 3 + 2,
+        color: color
+      });
+    }
+  }
+
+  // Collision check (circle-based)
+  function collides(a, ax, ay, ar, b, bx, by, br) {
+    const dx = ax - bx;
+    const dy = ay - by;
+    return (dx * dx + dy * dy) < (ar + br) * (ar + br);
+  }
+
+  function update(dt) {
+    elapsedTotal += dt;
+
+    // Player movement - keyboard
+    player.dx = 0;
+    if (keys['ArrowLeft'] || keys['a']) player.dx = -1;
+    if (keys['ArrowRight'] || keys['d']) player.dx = 1;
+
+    if (isTouching && touchX !== null) {
+      // Touch: smoothly move toward finger position
+      const diff = touchX - player.x;
+      if (Math.abs(diff) > 3) {
+        player.x += diff * 8 * dt;
+      }
+    } else {
+      player.x += player.dx * player.speed * dt;
+    }
+
+    // Clamp
+    player.x = Math.max(player.w / 2, Math.min(W - player.w / 2, player.x));
+
+    // Auto-fire
+    shootTimer += dt;
+    if (shootTimer >= SHOOT_INTERVAL) {
+      shootTimer -= SHOOT_INTERVAL;
+      bullets.push({
+        x: player.x,
+        y: player.y - player.h / 2,
+        speed: 500
+      });
+    }
+
+    // Update bullets
+    for (let i = bullets.length - 1; i >= 0; i--) {
+      bullets[i].y -= bullets[i].speed * dt;
+      if (bullets[i].y < -10) {
+        bullets.splice(i, 1);
+      }
+    }
+
+    // Spawn enemies
+    spawnTimer += dt;
+    // Speed up spawning over time
+    const currentInterval = Math.max(0.3, spawnInterval - elapsedTotal * 0.015);
+    if (spawnTimer >= currentInterval) {
+      spawnTimer -= currentInterval;
+      spawnEnemy();
+    }
+
+    // Update enemies
+    for (let i = enemies.length - 1; i >= 0; i--) {
+      const e = enemies[i];
+      e.y += e.speed * dt;
+      e.rotation += e.rotSpeed * dt;
+
+      // Off-screen
+      if (e.y > H + e.size) {
+        enemies.splice(i, 1);
+        continue;
+      }
+
+      // Hit player
+      if (collides(null, e.x, e.y, e.size * 0.6, null, player.x, player.y, 12)) {
+        explode(player.x, player.y, '#00ff88');
+        endGame();
+        return;
+      }
+
+      // Hit by bullet
+      for (let j = bullets.length - 1; j >= 0; j--) {
+        if (collides(null, e.x, e.y, e.size * 0.6, null, bullets[j].x, bullets[j].y, 4)) {
+          explode(e.x, e.y, '#ff6644');
+          enemies.splice(i, 1);
+          bullets.splice(j, 1);
+          score += 10;
+          break;
+        }
+      }
+    }
+
+    // Update particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.life -= p.decay * dt;
+      if (p.life <= 0) {
+        particles.splice(i, 1);
+      }
+    }
+
+    // Update stars
+    for (let i = 0; i < stars.length; i++) {
+      stars[i].y += stars[i].speed * dt;
+      if (stars[i].y > H) {
+        stars[i].y = -2;
+        stars[i].x = Math.random() * W;
+      }
+    }
+  }
+
+  function draw() {
+    // Clear
+    ctx.fillStyle = '#050510';
+    ctx.fillRect(0, 0, W, H);
+
+    // Stars
+    for (const s of stars) {
+      ctx.globalAlpha = s.opacity;
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(s.x, s.y, s.size, s.size);
+    }
+    ctx.globalAlpha = 1;
+
+    if (gameOver) {
+      drawGameOver();
+      return;
+    }
+
+    // Player ship (green triangle with glow)
+    ctx.save();
+    ctx.translate(player.x, player.y);
+    ctx.shadowColor = '#00ff88';
+    ctx.shadowBlur = 15;
+    ctx.fillStyle = '#00ff88';
+    ctx.beginPath();
+    ctx.moveTo(0, -player.h / 2);
+    ctx.lineTo(-player.w / 2, player.h / 2);
+    ctx.lineTo(player.w / 2, player.h / 2);
+    ctx.closePath();
+    ctx.fill();
+    // Inner detail
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#00cc66';
+    ctx.beginPath();
+    ctx.moveTo(0, -player.h / 2 + 8);
+    ctx.lineTo(-player.w / 2 + 7, player.h / 2 - 4);
+    ctx.lineTo(player.w / 2 - 7, player.h / 2 - 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // Bullets
+    ctx.shadowColor = '#88ff44';
+    ctx.shadowBlur = 8;
+    ctx.fillStyle = '#88ff44';
+    for (const b of bullets) {
+      ctx.fillRect(b.x - 1.5, b.y - 8, 3, 16);
+    }
+    ctx.shadowBlur = 0;
+
+    // Enemies (diamond shapes)
+    for (const e of enemies) {
+      ctx.save();
+      ctx.translate(e.x, e.y);
+      ctx.rotate(e.rotation);
+      ctx.shadowColor = '#ff4422';
+      ctx.shadowBlur = 10;
+      ctx.fillStyle = '#ff5533';
+      ctx.beginPath();
+      ctx.moveTo(0, -e.size);
+      ctx.lineTo(e.size * 0.65, 0);
+      ctx.lineTo(0, e.size);
+      ctx.lineTo(-e.size * 0.65, 0);
+      ctx.closePath();
+      ctx.fill();
+      // Inner
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#ff8866';
+      ctx.beginPath();
+      ctx.moveTo(0, -e.size * 0.5);
+      ctx.lineTo(e.size * 0.3, 0);
+      ctx.lineTo(0, e.size * 0.5);
+      ctx.lineTo(-e.size * 0.3, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Particles
+    for (const p of particles) {
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.fillStyle = p.color;
+      ctx.shadowColor = p.color;
+      ctx.shadowBlur = 6;
+      ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+    }
+    ctx.globalAlpha = 1;
+    ctx.shadowBlur = 0;
+
+    // Score
+    ctx.fillStyle = '#fff';
+    ctx.font = '700 20px monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText('SCORE: ' + score, 16, 34);
+  }
+
+  function drawGameOver() {
+    // Dim overlay
+    ctx.fillStyle = 'rgba(5,5,16,0.75)';
+    ctx.fillRect(0, 0, W, H);
+
+    // GAME OVER text
+    ctx.fillStyle = '#ff4444';
+    ctx.font = '700 40px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.shadowColor = '#ff4444';
+    ctx.shadowBlur = 20;
+    ctx.fillText('GAME OVER', W / 2, H / 2 - 40);
+    ctx.shadowBlur = 0;
+
+    // Score
+    ctx.fillStyle = '#fff';
+    ctx.font = '700 28px monospace';
+    ctx.fillText(score.toString(), W / 2, H / 2 + 10);
+    ctx.font = '400 14px -apple-system, sans-serif';
+    ctx.fillStyle = '#aaa';
+    ctx.fillText('POINTS', W / 2, H / 2 + 32);
+
+    // Restart
+    ctx.fillStyle = '#00ff88';
+    ctx.font = '600 18px -apple-system, sans-serif';
+    const isTouch = 'ontouchstart' in window;
+    ctx.fillText(isTouch ? 'TAP TO RESTART' : 'PRESS SPACE TO RESTART', W / 2, H / 2 + 80);
+  }
+
+  function gameLoop(time) {
+    if (!gameRunning) return;
+    const dt = Math.min((time - lastTime) / 1000, 0.05); // Cap delta
+    lastTime = time;
+    update(dt);
+    draw();
+    animFrame = requestAnimationFrame(gameLoop);
+  }
+
+  // Draw initial static screen
+  function drawIdleScreen() {
+    initStars();
+    ctx.fillStyle = '#050510';
+    ctx.fillRect(0, 0, W, H);
+    for (const s of stars) {
+      ctx.globalAlpha = s.opacity;
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(s.x, s.y, s.size, s.size);
+    }
+    ctx.globalAlpha = 1;
+  }
+  drawIdleScreen();
+
+  // Event listeners
+  overlay.addEventListener('click', function(e) {
+    e.preventDefault();
+    startGame();
+  });
+
+  overlay.addEventListener('touchend', function(e) {
+    e.preventDefault();
+    startGame();
+  });
+
+  // Canvas click when game over
+  canvas.addEventListener('click', function(e) {
+    if (gameOver) {
+      startGame();
+    }
+  });
+
+  canvas.addEventListener('touchend', function(e) {
+    if (gameOver) {
+      e.preventDefault();
+      startGame();
+    }
+  });
+
+  // Keyboard
+  document.addEventListener('keydown', function(e) {
+    keys[e.key] = true;
+    if (e.key === ' ' && gameOver) {
+      startGame();
+    }
+    // Prevent page scroll when playing
+    if (gameRunning && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(e.key)) {
+      e.preventDefault();
+    }
+  });
+
+  document.addEventListener('keyup', function(e) {
+    keys[e.key] = false;
+  });
+
+  // Touch controls
+  function getTouchX(e) {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = W / rect.width;
+    const touch = e.touches[0] || e.changedTouches[0];
+    return (touch.clientX - rect.left) * scaleX;
+  }
+
+  canvas.addEventListener('touchstart', function(e) {
+    if (!gameRunning && !gameOver) return;
+    e.preventDefault();
+    isTouching = true;
+    touchX = getTouchX(e);
+  }, { passive: false });
+
+  canvas.addEventListener('touchmove', function(e) {
+    if (!gameRunning) return;
+    e.preventDefault();
+    touchX = getTouchX(e);
+  }, { passive: false });
+
+  canvas.addEventListener('touchend', function(e) {
+    isTouching = false;
+    touchX = null;
+  });
+
+  canvas.addEventListener('touchcancel', function(e) {
+    isTouching = false;
+    touchX = null;
+  });
+})();
+</script>
+
+</body>
+</html>
